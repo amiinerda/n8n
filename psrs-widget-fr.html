@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PSRS Widget — Démo (Optimisé)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Chart.js (modern API) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- ======= Styles (premium, minimal, responsive) ======= -->
+<style>
+  :root{
+    --bg:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e5e7eb;
+    --chip:#eef2ff; --accent:#2563eb; --shadow:0 10px 30px rgba(2,6,23,.06);
+    --radius:12px; --font: "Inter", "SF Pro Display", system-ui, Arial, sans-serif;
+  }
+
+  body{font-family:var(--font); background:#f7f9fb; margin:20px; color:var(--text); -webkit-font-smoothing:antialiased;}
+  .apw { max-width:1200px; margin:0 auto; }
+
+  .apw-title{font-weight:800;font-size:1.35rem;margin:0 0 .35rem}
+  .apw-subtitle{margin:.1rem 0 1rem;color:var(--muted);font-size:.95rem}
+
+  .apw-grid{display:grid;gap:1.25rem}
+  @media (min-width:900px){ .apw-grid{ grid-template-columns: 1fr 1fr; } }
+
+  /* application container */
+  [role="application"]{
+    border-radius:20px; overflow:hidden; background:var(--bg); box-shadow:var(--shadow);
+    max-width:480px; margin:auto;
+  }
+  @media (max-width:520px){ [role="application"]{ max-width:94vw; } }
+
+  .apw-chat-header{ display:flex; align-items:center; justify-content:space-between; height:52px;
+    padding:0 12px; background:#f8fafc; border-bottom:1px solid var(--border); font-weight:600; }
+  .apw-chat-body{ overflow-y:auto; padding:14px; background:linear-gradient(#fff,#f9fafb); }
+
+  .apw-chatgpt-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; margin-right:8px; box-shadow:0 0 0 3px rgba(34,197,94,.15) }
+
+  .apw-bubble{ max-width:92%; padding:12px 14px; border-radius:14px; margin:6px 0; box-shadow:0 2px 8px rgba(2,6,23,.05);
+    font-size:.95rem; line-height:1.45; }
+  .apw-user{ margin-left:auto; background:#f8fafc; border:1px solid #e2e8f0 }
+  .apw-assistant{ background:#fbfbfc; border:1px solid var(--border) }
+
+  .apw-files{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .apw-file{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px dashed var(--border); border-radius:999px; font-size:.8rem; background:#fff; }
+  .apw-file-ico{ opacity:.9 }
+
+  /* Hidden/revealed states use opacity & transform only (never display:none for animated dots) */
+  .apw-hidden{ opacity:0; transform:translateY(8px); pointer-events:none; transition: opacity .36s ease, transform .36s ease; }
+  .apw-revealed{ opacity:1; transform:translateY(0); transition: opacity .36s ease, transform .36s ease; }
+
+  /* three-dot thinking */
+  .apw-dots{ display:inline-flex; gap:6px; align-items:center; }
+  .apw-dots span{ width:7px; height:7px; border-radius:50%; background:#9ca3af; display:block;
+    animation: apw-bounce 1s infinite ease-in-out; }
+  .apw-dots span:nth-child(2){ animation-delay:.16s } .apw-dots span:nth-child(3){ animation-delay:.32s }
+  @keyframes apw-bounce{ 0%,80%,100%{ transform:scale(.6) } 40%{ transform:scale(1) } }
+
+  /* subtle shimmer bar below scan chip */
+  .apw-scan-shimmer{ display:block; height:6px; border-radius:999px; margin-top:8px; overflow:hidden;
+    background:linear-gradient(90deg, rgba(2,6,23,.06), rgba(2,6,23,.13), rgba(2,6,23,.06)); background-size:200% 100%;
+    animation: apw-shimmer 1.2s linear infinite; }
+  @keyframes apw-shimmer{ 0%{ background-position:200% 0 } 100%{ background-position:-200% 0 } }
+
+  .apw-scan-chip{ font-size:.75rem; background:#f1f5f9; border:1px solid #e2e8f0; padding:6px 8px; border-radius:999px; }
+
+  /* hero / badges */
+  .apw-hero{ display:grid; gap:10px; padding:10px; border:1px dashed var(--border); border-radius:12px; background:#fcfcff; }
+  .apw-chip{ background:var(--chip); border:1px solid #e0e7ff; padding:6px 10px; border-radius:999px; font-size:.78rem; }
+  .apw-chip-amber{ background:#fff7ed; border-color:#fed7aa; } .apw-chip-green{ background:#ecfdf5; border-color:#bbf7d0; }
+
+  .apw-ranks{ margin:.3rem 0 .6rem; padding-left:0; list-style:none; }
+  .apw-ranks-tight li{ margin-bottom:.2rem }
+  .apw-bar{ width:100%; height:8px; background:#eef2f7; border-radius:999px; overflow:hidden; margin:.2rem 0 .45rem }
+  .apw-bar>span{ display:block; height:100%; background:linear-gradient(90deg,#93c5fd,#2563eb); border-radius:999px }
+
+  .apw-mini-chart-wrap{ margin:.35rem 0 .2rem; border:1px solid var(--border); border-radius:12px; padding:8px; background:#fff }
+  .apw-mini-caption{ color:var(--muted); font-size:.85rem; margin-top:6px }
+
+  .apw-link{ color:var(--accent); cursor:pointer; text-decoration:underline; font-weight:600 }
+
+  /* Modal backdrop/modal (Macbook style) */
+  .apw-modal-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.45); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center;
+    z-index:9999; opacity:0; pointer-events:none; transition: opacity .28s ease; will-change:opacity; }
+  .apw-modal-backdrop.apw-revealed{ opacity:1; pointer-events:auto; }
+  .apw-modal{ background:#fff; border-radius:12px; width:min(1100px, 92vw); height:clamp(520px, 82vh, 860px); display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,.2); transform:scale(.96); transition: transform .28s ease; overflow:hidden; will-change:transform; }
+  .apw-modal-backdrop.apw-revealed .apw-modal{ transform:scale(1) }
+
+  .apw-modal-header{ display:flex; align-items:center; justify-content:space-between; padding:8px 14px; background:#f3f4f6; border-bottom:1px solid var(--border); }
+  .apw-modal-title{ font-weight:700; color:#111827 }
+  .apw-mac-dots{ display:flex; gap:6px }
+  .apw-mac-dots .dot{ width:12px; height:12px; border-radius:50% }
+  .apw-mac-dots .red{ background:#ff5f57 } .apw-mac-dots .yellow{ background:#ffbd2e } .apw-mac-dots .green{ background:#28c840 }
+  .apw-modal-close{ background:none; border:none; font-size:1.6rem; cursor:pointer; color:#6b7280 }
+
+  .apw-modal-body{ flex:1; padding:18px; overflow-y:auto; font-size:.95rem; line-height:1.55; color:var(--text); overscroll-behavior:contain; -webkit-overflow-scrolling:touch }
+
+  .apw-chart-wrap{ border:1px solid var(--border); border-radius:12px; background:#fff; padding:12px }
+  .apw-values-mobile{ display:none; margin-top:8px; border:1px dashed var(--border); border-radius:10px; padding:8px; color:var(--text) }
+  @media (max-width:680px){ .apw-values-mobile{ display:block } }
+
+  /* canvases rely on CSS height so Chart.js can size using CSS. */
+  canvas.apw-canvas{ display:block; width:100%; height:auto; }
+
+  /* small accessibility tweaks */
+  [aria-hidden="true"]{ opacity:0; }
+  .apw-strong{ font-weight:700 }
+  .apw-bullets{ margin:.25rem 0; padding-left:1.1rem }
+
+  /* ===== Additional styles for Interactive Report ===== */
+  .apw-doc-header h2{ margin:0 0 6px; font-size:1.15rem; letter-spacing:.1px }
+  .apw-muted-sm{ color:var(--muted); font-size:.9rem }
+  .apw-sec{ padding:12px 0; border-top:1px solid #f1f5f9 }
+  .apw-sec:first-of-type{ border-top:none; padding-top:6px }
+  .apw-sec h3{ margin:0 0 8px; font-size:1.02rem }
+  .apw-note{ color:var(--muted); font-size:.9rem }
+
+  .apw-badges{ display:flex; flex-wrap:wrap; gap:8px }
+  .apw-hero-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+  .apw-stat{ background:#f1f5f9; border:1px solid #e2e8f0; border-radius:10px; padding:8px; text-align:center }
+  .apw-stat-label{ font-size:.72rem; color:var(--muted) }
+  .apw-stat-value{ font-weight:800; letter-spacing:.2px }
+
+  .apw-controls{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px }
+  @media (max-width:900px){ .apw-controls{ grid-template-columns:repeat(2,1fr) } }
+  @media (max-width:520px){ .apw-controls{ grid-template-columns:1fr } }
+  .apw-ctrl{ display:flex; flex-direction:column; gap:6px; background:#fbfbfd; border:1px solid var(--border); border-radius:10px; padding:10px }
+  .apw-ctrl span{ font-size:.85rem; color:var(--muted) }
+  .apw-ctrl input[type="range"]{ width:100% }
+  .apw-ctrl output{ font-variant-numeric:tabular-nums; color:#111827 }
+
+  /* focus styles */
+  .apw-link:focus-visible, .apw-modal-close:focus-visible, .apw-ctrl select:focus-visible, .apw-ctrl input[type="range"]:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(37,99,235,.35); border-radius:8px }
+
+  /* prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce){
+    .apw-dots span{ animation:none }
+    .apw-modal, .apw-modal-backdrop, .apw-hidden, .apw-revealed{ transition:none }
+    .apw-scan-shimmer{ animation:none }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================== Widget HTML ================== -->
+<div id="psrs-widget" class="apw" lang="fr" role="region" aria-label="Simulateur de risque péri‑ et postopératoire assisté par IA — Démo">
+  <h2 class="apw-title">Simulateur de risque péri‑ et postopératoire assisté par IA</h2>
+  <p class="apw-subtitle">Renseignez les caractéristiques du patient et l’intervention prévue : je calcule des <strong>risques personnalisés</strong> de complication, un délai de récupération réaliste, et j’explore des <strong>scénarios « et si »</strong> fondés sur la littérature et les recommandations.</p>
+
+  <div class="apw-grid">
+    <!-- Chat 1 -->
+    <section aria-label="Exemple rapide">
+      <div role="application" aria-label="Conversation — Démo rapide">
+        <header class="apw-chat-header">
+          <div class="apw-chat-title"><span class="apw-chatgpt-dot"></span> Assistant</div>
+          <time class="apw-time">09:41</time>
+        </header>
+        <div class="apw-chat-body" tabindex="0">
+          <div class="apw-bubble apw-user">
+            <p><strong>Cas :</strong> Patient de 62 ans, cholécystectomie laparoscopique programmée. HTA, DT2 (HbA1c 7,8), IMC 31, ex‑fumeur.</p>
+            <div class="apw-files">
+              <div class="apw-file"><span class="apw-file-ico">🧪</span><span>preop_labs.csv</span></div>
+              <div class="apw-file"><span class="apw-file-ico">🫀</span><span>cardio_clearance.pdf</span></div>
+              <div class="apw-file"><span class="apw-file-ico">🧾</span><span>med_list.pdf</span></div>
+            </div>
+          </div>
+
+          <!-- dots (thinking) -->
+          <div class="apw-bubble apw-assistant apw-hidden" data-role="poor-thinking" aria-live="polite" aria-hidden="true">
+            <span class="apw-scan-chip" aria-hidden="true">Calibrage du modèle de risque</span>
+            <span class="apw-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="apw-scan-shimmer" aria-hidden="true"></span>
+          </div>
+
+          <!-- response (hidden initially) -->
+          <div class="apw-bubble apw-assistant apw-hidden" data-role="poor-response" aria-hidden="true">
+            <p class="apw-strong">Résumé (aperçu)</p>
+            <ul class="apw-bullets">
+              <li><strong>Principaux risques :</strong> ISO ~3,2 %, MTEV ~1,6 %, réadmission ~4,1 %.</li>
+              <li><strong>Récupération :</strong> retour à l’état de base ~10–14 jours (sans complication).</li>
+              <li><strong>Leviers :</strong> contrôle glycémique péri‑op, mobilisation précoce, observance de la prophylaxie MTEV.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chat 2 -->
+    <section aria-label="Exemple avancé — Interactif">
+      <div role="application" aria-label="Conversation — Avancé">
+        <header class="apw-chat-header">
+          <div class="apw-chat-title"><span class="apw-chatgpt-dot"></span> Assistant</div>
+          <time class="apw-time">09:41</time>
+        </header>
+
+        <div class="apw-chat-body" tabindex="0">
+          <div class="apw-bubble apw-user">
+            <p class="apw-strong">Objectif :</p>
+            <p>Estimer le <strong>risque péri‑opératoire personnalisé</strong> et la récupération attendue pour une résection sigmoïdienne laparoscopique. Patient : 70 ans, ASA III, IMC 29, fumeur actif, MRC stade 3a, HTA bien contrôlée.</p>
+            <div class="apw-files">
+              <div class="apw-file"><span class="apw-file-ico">📈</span><span>vitals_trend.csv</span></div>
+              <div class="apw-file"><span class="apw-file-ico">🧬</span><span>labs_2025-08-10.csv</span></div>
+              <div class="apw-file"><span class="apw-file-ico">📝</span><span>anesthesia_eval.pdf</span></div>
+            </div>
+          </div>
+
+          <!-- thinking (dots) -->
+          <div class="apw-bubble apw-assistant apw-hidden" data-role="good-thinking" aria-live="polite" aria-hidden="true">
+            <span class="apw-scan-chip" aria-hidden="true">Intégration ASA • MRC • Tabagisme</span>
+            <span class="apw-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="apw-scan-shimmer" aria-hidden="true"></span>
+          </div>
+
+          <!-- advanced response (contains inline chart) -->
+          <div class="apw-bubble apw-assistant apw-hidden" data-role="good-response" aria-hidden="true">
+            <div class="apw-hero">
+              <div class="apw-badges" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div class="apw-chip">Moteur de risque</div>
+                <div class="apw-chip apw-chip-amber">Péri‑op & Postop</div>
+                <div class="apw-chip apw-chip-green">Prêt pour « Et si »</div>
+              </div>
+              <div class="apw-hero-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
+                <div class="apw-stat" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:.72rem;color:var(--muted)">Signaux intégrés</div><div style="font-weight:800">132</div></div>
+                <div class="apw-stat" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:.72rem;color:var(--muted)">Règles de recommandations</div><div style="font-weight:800">67</div></div>
+                <div class="apw-stat" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:.72rem;color:var(--muted)">Confiance</div><div style="font-weight:800">Élevée</div></div>
+              </div>
+            </div>
+
+            <p class="apw-strong" style="margin-top:10px">Risques hiérarchisés (personnalisés)</p>
+            <ol class="apw-ranks apw-ranks-tight">
+              <li>
+                <div class="apw-rank-line" style="display:flex;justify-content:space-between;align-items:center"><span>Complication pulmonaire</span><span class="apw-rank-val">Impact élevé</span></div>
+                <div class="apw-bar"><span style="width:78%"></span></div>
+              </li>
+              <li>
+                <div class="apw-rank-line" style="display:flex;justify-content:space-between;align-items:center"><span>Fuite anastomotique</span><span class="apw-rank-val">Modéré</span></div>
+                <div class="apw-bar"><span style="width:56%"></span></div>
+              </li>
+              <li>
+                <div class="apw-rank-line" style="display:flex;justify-content:space-between;align-items:center"><span>Événement MTEV</span><span class="apw-rank-val">Surveiller</span></div>
+                <div class="apw-bar"><span style="width:48%"></span></div>
+              </li>
+            </ol>
+
+            <!-- Inline micro chart: give explicit CSS height so Chart.js can find layout even if hidden initially -->
+            <div class="apw-mini-chart-wrap">
+              <canvas id="psrs-mini-chart" class="apw-canvas" style="width:100%;height:190px;"></canvas>
+              <div class="apw-mini-caption">Vue instantanée du risque — ouvrez le « Rapport de simulation complet » pour les scénarios interactifs.</div>
+            </div>
+
+            <a href="#" id="open-psrs-modal" class="apw-link">Rapport de simulation complet</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= MACBOOK-STYLE MODAL ================= -->
+<div id="psrs-modal-backdrop" class="apw-modal-backdrop apw-hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Rapport de simulation complet">
+  <div class="apw-modal" role="document" aria-hidden="false">
+    <div class="apw-modal-header">
+      <div class="apw-mac-dots" aria-hidden="true">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="apw-modal-title">Simulateur de risque péri‑ et postopératoire — Rapport interactif</div>
+      <button id="close-psrs-modal" class="apw-modal-close" aria-label="Fermer">&times;</button>
+    </div>
+
+    <div class="apw-modal-body">
+      <article class="apw-doc">
+        <header class="apw-doc-header">
+          <h2>Patient & Intervention</h2>
+          <p class="apw-muted-sm">Démo uniquement — usage clinique interdit. Les prédictions approximatives reflètent la littérature et des heuristiques internes.</p>
+        </header>
+
+        <section class="apw-sec apw-hero">
+          <div class="apw-badges">
+            <span class="apw-chip">Intervention : Résection sigmoïdienne laparoscopique</span>
+            <span class="apw-chip apw-chip-amber">ASA III</span>
+            <span class="apw-chip apw-chip-green">Récupération améliorée (ERAS)</span>
+          </div>
+          <div class="apw-hero-stats">
+            <div class="apw-stat"><div class="apw-stat-label">Âge</div><div class="apw-stat-value" id="s-age-val">70</div></div>
+            <div class="apw-stat"><div class="apw-stat-label">IMC</div><div class="apw-stat-value" id="s-bmi-val">29</div></div>
+            <div class="apw-stat"><div class="apw-stat-label">Récupération (est.)</div><div class="apw-stat-value" id="s-recov-val">12–16 j</div></div>
+          </div>
+        </section>
+
+        <section class="apw-sec">
+          <h3>Paramètres « Et si »</h3>
+          <div class="apw-controls">
+            <label class="apw-ctrl">
+              <span>Âge</span>
+              <input id="ctrl-age" type="range" min="40" max="90" step="1" value="70" />
+              <output id="out-age">70</output>
+            </label>
+            <label class="apw-ctrl">
+              <span>IMC</span>
+              <input id="ctrl-bmi" type="range" min="18" max="45" step="0.5" value="29" />
+              <output id="out-bmi">29</output>
+            </label>
+            <label class="apw-ctrl">
+              <span>Tabagisme</span>
+              <select id="ctrl-smoke">
+                <option value="current" selected>Actif</option>
+                <option value="former">Ancien</option>
+                <option value="never">Jamais</option>
+              </select>
+            </label>
+            <label class="apw-ctrl">
+              <span>MRC</span>
+              <select id="ctrl-ckd">
+                <option value="none">Aucune</option>
+                <option value="3a" selected>Stade 3a</option>
+                <option value="3b">Stade 3b</option>
+                <option value="4">Stade 4</option>
+              </select>
+            </label>
+            <label class="apw-ctrl">
+              <span>Programme ERAS</span>
+              <select id="ctrl-eras">
+                <option value="on" selected>Activé (optimisé)</option>
+                <option value="off">Désactivé</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="apw-sec">
+          <h3>Profil de risque de complications</h3>
+          <div class="apw-chart-wrap">
+            <canvas id="psrs-chart" class="apw-canvas" style="width:100%;height:420px;"></canvas>
+          </div>
+          <p class="apw-mini-caption">Les barres se mettent à jour en temps réel avec les paramètres. Survol : valeurs exactes (bureau). Sur mobile, les valeurs s’affichent ci‑dessous.</p>
+          <div id="psrs-values-mobile" class="apw-values-mobile" aria-live="polite"></div>
+        </section>
+
+        <section class="apw-sec">
+          <h3>Interprétation du modèle</h3>
+          <ul>
+            <li><strong>Risque pulmonaire</strong> lié à l’âge et au tabagisme ; ERAS (spirométrie incitative, lever précoce) atténue le risque absolu.</li>
+            <li><strong>Fuite anastomotique</strong> augmente avec l’IMC et la sévérité de la MRC ; l’adhésion au protocole et une technique méticuleuse réduisent le risque.</li>
+            <li><strong>MTEV</strong> influencée par âge, tabagisme, IMC ; l’association prophylaxie pharmacologique + mécanique diminue le risque.</li>
+            <li><strong>ISO</strong> façonnée par l’IMC et des proxys glycémiques ; un contrôle glycémique péri‑op et l’antibioprophylaxie au bon timing atténuent.</li>
+            <li><strong>Réadmission</strong> corrélée aux facteurs ci‑dessus ; une éducation de sortie rigoureuse abaisse la probabilité.</li>
+          </ul>
+        </section>
+
+        <section class="apw-sec">
+          <p class="apw-note">Démo produit haute fidélité pensée pour la conversion : visuels nets, raisonnement transparent et scénarios « et si » immédiatement explorables.</p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<!-- ================= JS (reveal, charts, modal, resize, what-ifs) ================= -->
+<script>
+/* Final robust widget script (FR):
+   - IntersectionObserver triggers revealSequence for both chat windows
+   - three-dot thinking animation shown using apw-hidden/apw-revealed (never display:none)
+   - inline chart renders after the advanced bubble is revealed
+   - modal chart renders only when modal is visible; interactive with controls
+   - ResizeObserver redraws charts when containers change size
+   - Uses Chart.js v4 API (indexAxis:'y' for horizontal bars)
+   - Adds focus trap inside modal, restores focus on close
+*/
+
+(function(){
+  const widget = document.getElementById('psrs-widget');
+  if(!widget) return;
+
+  // Chart instances
+  let miniChartInstance = null;
+  let modalChartInstance = null;
+  let modalInitialized = false;
+
+  // focus trap state
+  let lastFocusedElement = null;
+  let focusTrapActive = false;
+
+  // small helpers
+  function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+  function waitForLayout(canvas, maxAttempts = 12){
+    // resolves when canvas has measurable width (prevents blank charts)
+    return new Promise(resolve => {
+      let attempts = 0;
+      (function tick(){
+        attempts++;
+        const rect = canvas.getBoundingClientRect();
+        if(rect.width > 8 || attempts >= maxAttempts) return resolve();
+        requestAnimationFrame(tick);
+      })();
+    });
+  }
+
+  function measureLabelWidth(labels, font = '13px Inter, Arial'){
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.font = font;
+    let max = 0;
+    for(const l of labels){ max = Math.max(max, ctx.measureText(l).width); }
+    return Math.ceil(max);
+  }
+
+  // plugin to draw value labels inside/outside bars
+  const valuePlacementPlugin = {
+    id: 'valuePlacementPlugin',
+    afterDatasetDraw(chart){
+      const ctx = chart.ctx;
+      const dataset = chart.data.datasets[0];
+      ctx.save();
+      chart.getDatasetMeta(0).data.forEach((bar, i) => {
+        const val = dataset.data[i];
+        const vText = (Math.round((val + Number.EPSILON) * 10) / 10).toFixed(1) + '%';
+        const x = bar.x ?? (bar.getProps ? bar.getProps(['x']).x : 0);
+        const y = bar.y ?? (bar.getProps ? bar.getProps(['y']).y : 0);
+        const base = bar.base ?? (bar.getProps ? bar.getProps(['base']).base : 0);
+        const height = bar.height ?? (bar.getProps ? bar.getProps(['height']).height : 0);
+        const width = bar.width ?? (bar.getProps ? bar.getProps(['width']).width : Math.abs(x - base));
+        const barStartX = Math.min(base, x);
+        const barEndX = Math.max(base, x);
+        const barW = Math.abs(barEndX - barStartX);
+
+        ctx.font = '600 12px Inter, Arial';
+        ctx.textBaseline = 'middle';
+        const textWidth = ctx.measureText(vText).width;
+        const padding = 8;
+        const textY = y + (height/2);
+
+        if(barW > (textWidth + padding*2)){
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(vText, barStartX + barW - textWidth - padding, textY);
+        } else {
+          const rightLimit = chart.chartArea.right - 6;
+          const xPos = Math.min(barEndX + padding, rightLimit - textWidth);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(vText, xPos, textY);
+        }
+      });
+      ctx.restore();
+    }
+  };
+
+  function safeDestroy(chartRef){
+    if(chartRef && typeof chartRef.destroy === 'function'){
+      try{ chartRef.destroy(); } catch(e){ /* ignore */ }
+    }
+  }
+
+  /* ---------- MINI INLINE CHART ---------- */
+  async function renderMiniChart(){
+    const canvas = document.getElementById('psrs-mini-chart');
+    if(!canvas) return;
+    await waitForLayout(canvas);
+
+    const labels = ['Pulmonaire','Fuite','MTEV','ISO','Réadm.'];
+    const values = [12.4, 6.8, 5.5, 4.1, 8.7];
+
+    safeDestroy(miniChartInstance);
+    miniChartInstance = null;
+
+    const labelWidth = measureLabelWidth(labels, '13px Inter, Arial');
+    const leftPad = Math.max(86, labelWidth + 24);
+
+    const ctx = canvas.getContext('2d');
+    miniChartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Risque (%)',
+          data: values,
+          backgroundColor: ['#60a5fa','#f59e0b','#818cf8','#34d399','#ef4444'],
+          borderRadius: 8,
+          barThickness: 18
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { left: leftPad, right: 12, top: 8, bottom: 8 } },
+        scales: {
+          x: { beginAtZero:true, ticks: { callback: v => v + '%' }, grid: { color: 'rgba(229,231,235,0.9)' } },
+          y: { grid: { display:false }, ticks: { color:'#334155' } }
+        },
+        plugins: {
+          legend: { display:false },
+          tooltip: { callbacks: { label: ctx => `${ctx.parsed.x.toFixed(1)}%` } }
+        },
+        animation: { duration: 520 }
+      },
+      plugins: [valuePlacementPlugin]
+    });
+
+    canvas.dataset.rendered = '1';
+  }
+
+  /* ---------- INTERACTIVE WHAT-IF (modal) ---------- */
+  const BASE = { pulmonary: 10.0, leak: 5.2, vte: 4.8, ssi: 4.3, readmit: 7.5 };
+
+  function getControls(){
+    return {
+      age: document.getElementById('ctrl-age'),
+      bmi: document.getElementById('ctrl-bmi'),
+      smoke: document.getElementById('ctrl-smoke'),
+      ckd: document.getElementById('ctrl-ckd'),
+      eras: document.getElementById('ctrl-eras'),
+      outAge: document.getElementById('out-age'),
+      outBmi: document.getElementById('out-bmi'),
+      sAge: document.getElementById('s-age-val'),
+      sBmi: document.getElementById('s-bmi-val'),
+      sRec: document.getElementById('s-recov-val'),
+      mobileVals: document.getElementById('psrs-values-mobile')
+    };
+  }
+
+  function multipliersFromControls(c){
+    const a = parseInt(c.age.value, 10);
+    const b = parseFloat(c.bmi.value);
+    const s = c.smoke.value;
+    const k = c.ckd.value;
+    const e = c.eras.value;
+
+    const ageM = 1 + Math.max(0, (a - 60)) * 0.006;
+    const bmiM = 1 + Math.max(0, (b - 27)) * 0.012;
+    const smokeM = s==='current' ? 1.25 : (s==='former' ? 1.08 : 1.0);
+    const ckdMap = { none:1.0, '3a':1.12, '3b':1.22, '4':1.35 };
+    const ckdM = ckdMap[k] || 1.0;
+    const erasM = e==='on' ? 0.85 : 1.0;
+
+    return { ageM, bmiM, smokeM, ckdM, erasM, a, b };
+  }
+
+  function computeFromControls(){
+    const c = getControls();
+    const m = multipliersFromControls(c);
+    const risks = {
+      pulmonary: BASE.pulmonary * m.ageM * m.smokeM * (m.erasM*0.92 + 0.08),
+      leak:      BASE.leak      * (0.6*m.bmiM + 0.4) * (0.5*m.ckdM + 0.5) * m.erasM,
+      vte:       BASE.vte       * (0.5*m.ageM + 0.5) * (0.3*m.bmiM + 0.7) * (m.erasM*0.95 + 0.05),
+      ssi:       BASE.ssi       * (0.5*m.bmiM + 0.5) * (m.erasM*0.9 + 0.1),
+      readmit:   BASE.readmit   * (0.3*m.ageM + 0.3*m.bmiM + 0.2*m.ckdM + 0.2)
+    };
+    const days = Math.round(12 * (0.6*m.ageM + 0.2*m.bmiM + 0.2*m.ckdM) * (m.erasM*0.9 + 0.1));
+    const recRange = [Math.max(8, days-2), days+2];
+
+    const labels = ['Complication pulmonaire','Fuite anastomotique','Événement MTEV','Infection du site opératoire','Réadmission (30 j)'];
+    const values = [risks.pulmonary, risks.leak, risks.vte, risks.ssi, risks.readmit].map(v => Math.max(0, Math.min(v, 100)));
+
+    return { labels, values, recRange, a: m.a, b: m.b };
+  }
+
+  function updateMobileValues(labels, values){
+    const mobile = document.getElementById('psrs-values-mobile');
+    if(!mobile) return;
+    mobile.innerHTML = labels.map((l,i)=>`• ${l}: ${values[i].toFixed(1)}%`).join('<br>');
+  }
+
+  async function renderModalChart(){
+    const canvas = document.getElementById('psrs-chart');
+    if(!canvas) return;
+    await waitForLayout(canvas);
+
+    const { labels, values, recRange, a, b } = computeFromControls();
+
+    // Update header stats and outputs
+    const c = getControls();
+    if(c.outAge) c.outAge.value = String(a);
+    if(c.outBmi) c.outBmi.value = String(b);
+    if(c.sAge) c.sAge.textContent = String(a);
+    if(c.sBmi) c.sBmi.textContent = String(b);
+    if(c.sRec) c.sRec.textContent = `${recRange[0]}–${recRange[1]} j`;
+
+    updateMobileValues(labels, values);
+
+    const labelWidth = measureLabelWidth(labels, '13px Inter, Arial');
+    const leftPad = Math.max(160, labelWidth + 28);
+
+    if(modalChartInstance){
+      modalChartInstance.data.labels = labels;
+      modalChartInstance.data.datasets[0].data = values;
+      modalChartInstance.options.scales.x.max = Math.max(20, Math.ceil(Math.max(...values)/5)*5 + 5);
+      modalChartInstance.update();
+      canvas.dataset.rendered = '1';
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    modalChartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Risque prédit (%)',
+          data: values,
+          backgroundColor: ['#60a5fa','#f59e0b','#818cf8','#34d399','#ef4444'],
+          borderRadius: 8,
+          barThickness: 22
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { left: leftPad, right: 20, top: 12, bottom: 12 } },
+        scales: {
+          x: { beginAtZero:true, max: Math.max(20, Math.ceil(Math.max(...values)/5)*5 + 5), ticks: { callback: v => v + '%' }, grid:{ color:'rgba(229,231,235,0.9)' } },
+          y: { grid:{ display:false } }
+        },
+        plugins: {
+          legend: { display:false },
+          tooltip: { callbacks: { label: ctx => `${ctx.parsed.x.toFixed(1)}%` } }
+        },
+        animation: { duration: 700 }
+      },
+      plugins: [valuePlacementPlugin]
+    });
+
+    canvas.dataset.rendered = '1';
+  }
+
+  function setupInteractiveReport(){
+    if(modalInitialized) return;
+    modalInitialized = true;
+    const { age, bmi, smoke, ckd, eras, outAge, outBmi } = getControls();
+    if(outAge) outAge.value = age ? age.value : '';
+    if(outBmi) outBmi.value = bmi ? bmi.value : '';
+    ['input','change'].forEach(ev=>{
+      if(age) age.addEventListener(ev, renderModalChart, { passive:true });
+      if(bmi) bmi.addEventListener(ev, renderModalChart, { passive:true });
+      if(smoke) smoke.addEventListener(ev, renderModalChart, { passive:true });
+      if(ckd) ckd.addEventListener(ev, renderModalChart, { passive:true });
+      if(eras) eras.addEventListener(ev, renderModalChart, { passive:true });
+    });
+  }
+
+  /* ---------- Reveal sequence (three dots -> response) ---------- */
+  async function revealSequence(thinkingEl, responseEl, afterReveal){
+    if(!thinkingEl || !responseEl) return;
+    thinkingEl.classList.remove('apw-hidden');
+    thinkingEl.classList.add('apw-revealed');
+    thinkingEl.setAttribute('aria-hidden','false');
+
+    const THINK_MS = 1800;
+    await sleep(THINK_MS);
+
+    thinkingEl.classList.remove('apw-revealed');
+    thinkingEl.classList.add('apw-hidden');
+    thinkingEl.setAttribute('aria-hidden','true');
+
+    responseEl.classList.remove('apw-hidden');
+    responseEl.classList.add('apw-revealed');
+    responseEl.setAttribute('aria-hidden','false');
+
+    if(typeof afterReveal === 'function'){
+      requestAnimationFrame(()=> { requestAnimationFrame(()=> { afterReveal().catch(()=>{}); }); });
+    }
+
+    const body = thinkingEl.closest('.apw-chat-body');
+    if(body){
+      try { body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); }
+      catch(_) { body.scrollTop = body.scrollHeight; }
+    }
+  }
+
+  /* IntersectionObserver to trigger each application block when visible */
+  const observer = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting && !entry.target.classList.contains('apw-triggered')){
+        entry.target.classList.add('apw-triggered');
+        const thinkingPoor = entry.target.querySelector('[data-role="poor-thinking"]');
+        const responsePoor = entry.target.querySelector('[data-role="poor-response"]');
+        const thinkingGood = entry.target.querySelector('[data-role="good-thinking"]');
+        const responseGood = entry.target.querySelector('[data-role="good-response"]');
+
+        if(thinkingPoor && responsePoor) revealSequence(thinkingPoor, responsePoor);
+        if(thinkingGood && responseGood) revealSequence(thinkingGood, responseGood, renderMiniChart);
+      }
+    });
+  }, { threshold: 0.35 });
+
+  widget.querySelectorAll('[role="application"]').forEach(app => observer.observe(app));
+
+  /* ---------- Modal open/close (render modal chart only when visible) ---------- */
+  const backdrop = document.getElementById('psrs-modal-backdrop');
+  const openBtn = document.getElementById('open-psrs-modal');
+  const closeBtn = document.getElementById('close-psrs-modal');
+
+  const focusableSelectors = 'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+  let focusTrapHandler = null;
+
+  function activateFocusTrap(container){
+    if(!container || focusTrapActive) return;
+    focusTrapActive = true;
+    const focusables = () => Array.from(container.querySelectorAll(focusableSelectors)).filter(el => el.offsetParent !== null || el === container);
+    focusTrapHandler = (ev) => {
+      if(ev.key !== 'Tab') return;
+      const els = focusables();
+      if(els.length === 0) return;
+      const first = els[0];
+      const last = els[els.length - 1];
+      const active = document.activeElement;
+      if(ev.shiftKey){
+        if(active === first || active === container){ ev.preventDefault(); last.focus(); }
+      } else {
+        if(active === last){ ev.preventDefault(); first.focus(); }
+      }
+    };
+    container.addEventListener('keydown', focusTrapHandler);
+  }
+
+  function deactivateFocusTrap(container){
+    if(!container || !focusTrapActive) return;
+    focusTrapActive = false;
+    if(focusTrapHandler){ container.removeEventListener('keydown', focusTrapHandler); focusTrapHandler = null; }
+  }
+
+  function openModal(e){
+    if(e) e.preventDefault();
+    lastFocusedElement = document.activeElement;
+    backdrop.classList.remove('apw-hidden');
+    backdrop.setAttribute('aria-hidden','false');
+    requestAnimationFrame(()=>{
+      backdrop.classList.add('apw-revealed');
+      setupInteractiveReport();
+      requestAnimationFrame(()=> { renderModalChart().catch(()=>{}); });
+      if(closeBtn) closeBtn.focus();
+      activateFocusTrap(backdrop);
+    });
+  }
+  function closeModal(){
+    backdrop.classList.remove('apw-revealed');
+    backdrop.setAttribute('aria-hidden','true');
+    setTimeout(()=> backdrop.classList.add('apw-hidden'), 260);
+    deactivateFocusTrap(backdrop);
+    if(lastFocusedElement && typeof lastFocusedElement.focus === 'function'){
+      try { lastFocusedElement.focus(); } catch(_) {}
+    } else if(openBtn) { openBtn.focus(); }
+  }
+
+  if(openBtn) openBtn.addEventListener('click', openModal);
+  if(closeBtn) closeBtn.addEventListener('click', closeModal);
+  if(backdrop) backdrop.addEventListener('click', (ev)=> { if(ev.target === backdrop) closeModal(); });
+  document.addEventListener('keydown', (ev)=> { if(ev.key === 'Escape' && backdrop && !backdrop.classList.contains('apw-hidden')) closeModal(); });
+
+  /* ---------- ResizeObserver redraw logic (keeps bars from overflowing) ---------- */
+  if(window.ResizeObserver){
+    const ro = new ResizeObserver(() => {
+      const mini = document.getElementById('psrs-mini-chart');
+      if(mini && mini.dataset.rendered === '1'){
+        safeDestroy(miniChartInstance); miniChartInstance = null; renderMiniChart().catch(()=>{});
+      }
+      if(backdrop && !backdrop.classList.contains('apw-hidden')){
+        safeDestroy(modalChartInstance); modalChartInstance = null; renderModalChart().catch(()=>{});
+      }
+    });
+    const miniWrap = document.querySelector('.apw-mini-chart-wrap');
+    const modalWrap = document.querySelector('.apw-chart-wrap');
+    if(miniWrap) ro.observe(miniWrap);
+    if(modalWrap) ro.observe(modalWrap);
+  } else {
+    window.addEventListener('resize', ()=> {
+      const mini = document.getElementById('psrs-mini-chart');
+      if(mini && mini.dataset.rendered === '1'){ safeDestroy(miniChartInstance); miniChartInstance = null; renderMiniChart().catch(()=>{}); }
+      const backdrop = document.getElementById('psrs-modal-backdrop');
+      if(backdrop && !backdrop.classList.contains('apw-hidden')){ safeDestroy(modalChartInstance); modalChartInstance = null; renderModalChart().catch(()=>{}); }
+    }, { passive:true });
+  }
+
+  // expose functions for debugging if needed
+  window.__psrs_renderMiniChart = renderMiniChart;
+  window.__psrs_renderModalChart = renderModalChart;
+
+})();
+</script>
+
+</body>
+</html>
